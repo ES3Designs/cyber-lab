@@ -64,7 +64,7 @@ inside it. Separate `.git`, separate remote, separate history.
 
 Desktop setup complete 2026-12-10: `id_ed25519` with passphrase,
 ssh-agent loaded, GitHub SSH verified as `ES3Designs`, repo cloned.
-Laptop: not yet. Clone there before trusting any machine-specific claim.
+Laptop: set up 2026-12-10 — key `bandz@ES3D`, passphrase-protected, cloned to `~/cyber-lab`. Desktop key `WaDuRFLOW-cyber-lab` likewise passphrase-protected. Both machines are at the same floor; verify before trusting a machine-specific claim.
 
 The two machines drift. Verify before giving paths: `hostname` plus
 `git --no-pager log --oneline -1` settles it.
