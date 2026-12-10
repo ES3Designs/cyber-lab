@@ -261,3 +261,19 @@ expected, not a bug — it is the passphrase doing its job.
 If the GitHub host-key prompt reappears, compare the fingerprint against
 GitHub's published Ed25519 key before accepting. A reappearing prompt
 with a different fingerprint is a signal, not a nuisance.
+
+Paste failure modes — two confirmed 2026-12-10.
+
+Rich-text copy strips leading `#` and 4-space indents. A pasted
+Markdown doc arrives with headers and indented blocks flattened.
+Symptom: `grep -c '^## ' file` returns 0 on a file that looks fine.
+Fix: copy from inside the fence, or Ctrl-A / Ctrl-C from within it.
+
+Bare-prompt paste executes line by line. Open the target first — nano,
+heredoc — then paste into it. A paste at a shell prompt runs each line
+as a command; backtick-wrapped path names try to execute; prose fails
+as "command not found"; an interrupt mangles the last line.
+
+Recovery when either happens: content is intact unless `rm` ran. Check
+`git --no-pager diff HEAD --stat` — empty means disk equals commit, and
+the fix is a new commit on top, not an amend.
