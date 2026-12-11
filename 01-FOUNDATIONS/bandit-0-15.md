@@ -82,40 +82,58 @@ validation on any user-supplied filename (upload, archive extraction,
 generated files). When forced to handle one, an explicit path
 (`./`, `~/`, absolute) is the reliable form.
 
+
 ## Level 2 → 3
 
-Task: read a file whose name contains spaces, in the home directory.
+Task: read a file whose name contains spaces and begins with two dashes,
+in the home directory.
 
 Command:
 
-    cat "spaces in this filename"
+    cat -- "--spaces in this filename--"
 
-What: a filename with literal spaces. The shell splits unquoted words on
-whitespace before `cat` ever sees them, so the name has to arrive as one
-argv entry — quoted or escaped, never bare.
+What: a filename with two independent hazards — literal spaces, and a
+leading `--` that option parsers read as a long-option prefix. Quoting
+alone fixes the first and not the second.
 
-How found: `ls` shows one file with spaces in its name; a bare
-`cat spaces in this filename` reports four missing files. Password
-stored locally, redacted here.
+How found: `ls` shows one file, `--spaces in this filename--`. A bare
+`cat --spaces in this filename--` fails as an unrecognized option; the
+quoted form `cat "--spaces in this filename--"` fails the same way. The
+password came out only after `--` ended option parsing. Stored locally,
+redacted here.
 
-Why quoting works: the shell strips the quotes and the remaining text,
-spaces included, becomes a single argv entry. `cat` opens that exact
-name. The backslash form `spaces\ in\ this\ filename` is equivalent —
-each escaped space is not a split point.
+Why quoting alone fails: the shell strips the quotes before `cat` runs.
+`cat` receives one argv entry, `--spaces in this filename--`, and its
+own option parser — not the shell — reads the leading `--` as a long
+option. Quoting protects word splitting, not option parsing.
 
-Why tab-completion hides the bug: Tab produces the escaped form,
-`spaces\ in\ this\ filename`. It works, so the level is solved without
-the typist ever deciding to quote anything. The shell was told by the
-backslashes, not by the person — and nothing in the interaction teaches
-that a decision was made.
+Why `--` works here: it ends `cat`'s option parsing, so the next token
+is an operand even though it starts with `-`. Contrast level 1: there
+`--` changed nothing, because a lone `-` is `cat`'s own FILE value
+meaning stdin, never an option. `--` matters exactly when the token
+would otherwise parse as an option.
 
-Where it bites: a script has no Tab key. `f="spaces in this filename"`
-followed by `cat $f` splits again — the same four-file failure. The fix
-is `cat "$f"`: quotes survive expansion. This is the classic unquoted
-variable bug, and level 2 is its smallest reproduction.
+Why `./` also works: `cat ./--spaces\ in\ this\ filename--` — the `./`
+prefix means the token no longer starts with `-`, so no option parsing
+is possible and quoting handles the spaces.
 
-Mitigation in a real system: quote every expansion that can hold
-whitespace — `"$f"`, and `"$@"` over `$@`. Same conclusion as level 1
-from the other side: spaces in filenames are legal but hazardous.
-Refusing to create them, naming convention plus input validation,
-removes the bug class instead of defending against each instance.
+Why tab-completion doesn't save you: Tab yields
+`--spaces\ in\ this\ filename--`, escaped spaces, still leading `--`.
+The command still fails. The Tab habit this repo's first level 2 draft
+praised is exactly what this file punishes.
+
+Where it bites in a script: `f="--spaces in this filename--"` then
+`cat "$f"` still fails; quotes survive expansion but the token still
+starts with `--`. The script form is `cat -- "$f"`. Quoting expansions
+is necessary, not sufficient, once user-supplied names can start with
+`-`.
+
+Mitigation in a real system: reject leading `-` in generated or
+uploaded filenames; when forced to handle one, put `--` before operands
+(`cat -- "$f"`) or anchor the path (`./`, absolute). Naming rules and
+input validation remove the class; `--` defends each instance.
+
+Correction: the first version of this section named the file
+`spaces in this filename` and gave the quoted name as the command. Both
+were wrong — the real name has leading `--`, and quoting alone fails.
+The commit that carries this text is the correction.
