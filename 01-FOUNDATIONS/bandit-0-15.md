@@ -82,7 +82,7 @@ validation on any user-supplied filename (upload, archive extraction,
 generated files). When forced to handle one, an explicit path
 (`./`, `~/`, absolute) is the reliable form.
 
-## Level 2
+## Level 2 → 3
 
 Task: read a file whose name contains spaces, in the home directory.
 
