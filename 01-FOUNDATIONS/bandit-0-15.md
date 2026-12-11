@@ -36,3 +36,48 @@ host, worth reading twice:
 - ASLR is off — deliberate, for the binary-exploitation levels later in
   the wargame. Not a default you'd want on a real host.
 - Network access is firewalled for most levels.
+## Level 1 → 2
+
+Task: read a file named `-` in the home directory.
+
+Command:
+
+    cat ./-
+
+What: reading a file whose name collides with `cat`'s stdin
+convention.
+
+How found: `ls -la` shows one file, `-`. `cat ./-` opens it by
+explicit path. Password stored locally, redacted here.
+
+Why the file is named `-`: bandit2 owns it; bandit1 is in group
+`bandit1` with read permission — `-rw-r-----  1 bandit2 bandit1`.
+Each level's password file is owned by the next user, readable by the
+current one. The design demonstrates Unix group-based read access.
+
+Why `./-` disambiguates: the shell passes `./-` to `cat` as an argv
+entry. `cat` opens that path literally — it never inspects the leading
+`-` for flag meaning, and `./-` is not `-`. The `./` also anchors the
+path to the current directory.
+
+Why `--` does NOT help: the intuitive fix, `cat -- -`, also hangs.
+`--` ends *option* parsing — a filename like `-f` becomes an operand
+instead of a flag. But a lone `-` is not being parsed as an option; it
+is `cat`'s own FILE value meaning "read stdin." `--` has no effect on
+that. Observed: `cat -- -` blocked until Ctrl-D, same as `cat -`.
+
+Correct forms for a dash-filename:
+
+    cat ./-              # explicit relative path
+    cat ~/-              # explicit absolute path after ~ expansion
+
+What `--` IS for: filenames that would otherwise parse as flags.
+`cat -- -f` opens a file named `-f`, because `--` stops `-f` from being
+read as an option. Just not the lone-dash case.
+
+Mitigation in a real system: filenames starting with `-` are legal but
+hazardous — they collide with both option and stdin conventions.
+Safer to refuse to create them: naming conventions plus input
+validation on any user-supplied filename (upload, archive extraction,
+generated files). When forced to handle one, an explicit path
+(`./`, `~/`, absolute) is the reliable form.
