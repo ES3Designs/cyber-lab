@@ -277,3 +277,23 @@ as "command not found"; an interrupt mangles the last line.
 Recovery when either happens: content is intact unless `rm` ran. Check
 `git --no-pager diff HEAD --stat` — empty means disk equals commit, and
 the fix is a new commit on top, not an amend.
+Full-doc rewrites use nano, not heredoc. Heredoc chunking (~1.2kb cap)
+stays the tool for small appends. For a file over ~1.2kb, open nano
+first, then paste from inside the code fence. Faster, one verify at the
+end instead of one per chunk. Confirmed 2026-12-10 on the roadmap and
+guide restorations.
+
+Third-party rules bind this repo too. OverTheWire forbids published
+passwords. Local store in a gitignored file; redacted in every write-up.
+Raw passwords never go into chat either — the habit is the point, even
+when the secret is a years-old shared constant. Confirmed 2026-12-10.
+
+When a chat log seems to contradict an observed terminal behavior, ask
+which happened before rewriting the doc. A hang plus Ctrl-D echoes
+nothing, so it looks identical to a clean return in a pasted transcript.
+Two wrong claims were made this session from that exact misread.
+
+A grep that returns 0 matches exits status 1, so an &&-chained verify
+short-circuits before its later steps run. That is not a failed check —
+it is the clean outcome. Read the printed counts, not the absence of
+lines after them. Confirmed 2026-12-10.
