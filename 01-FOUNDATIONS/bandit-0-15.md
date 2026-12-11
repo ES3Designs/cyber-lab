@@ -137,3 +137,48 @@ Correction: the first version of this section named the file
 `spaces in this filename` and gave the quoted name as the command. Both
 were wrong — the real name has leading `--`, and quoting alone fails.
 The commit that carries this text is the correction.
+
+## Level 3 → 4
+
+Task: the password is in a hidden file inside `inhere/`.
+
+Command:
+
+    ls -la inhere
+    cat inhere/...Hiding-From-You
+
+What: dotfiles. A name beginning with `.` is hidden from `ls` by default;
+`-a` includes them, `-A` includes all except `.` and `..`.
+
+How found: `cd inhere && ls` printed nothing at all. An empty listing in
+a directory that exists is the signal — either empty, or everything in
+it is hidden. `ls -la` showed `...Hiding-From-You`. Password stored
+locally, redacted here.
+
+Why `ls` shows nothing: `ls` skips any entry whose name starts with `.`
+unless `-a` or `-A` is given. The shell's own globbing has the same
+rule — `*` does not match dotfiles, so `cat *` in that directory would
+also have reported nothing.
+
+Why `...Hiding-From-You` is safe to `cat`: leading dots carry no special
+meaning to `cat` — no option parsing (unlike level 2's `--`) and no
+stdin convention (unlike level 1's `-`). The token is a plain relative
+path. Note `cat ...` would not work; the full name is required.
+
+The trap: `cat *` and `ls` both look like they covered the directory.
+Neither did. Silence read as "nothing here" is the failure mode.
+
+Where it bites in a real system: hidden files are a standard persistence
+and exfiltration location — `.ssh/authorized_keys`, `.bashrc`,
+`.env`, `.git/config`. An audit that runs `ls` and reports a clean
+directory has audited nothing. Same for `find` without `-name '.*'`.
+
+Mitigation in a real system: use `ls -A` (not `-a`) so `.` and `..`
+don't clutter output; enumerate with `find . -mindepth 1` rather than
+globs; treat hidden-file presence as a review item, not an oddity. On
+the defensive side, monitor writes to dotfiles in home directories.
+
+Contrast with levels 1 and 2: three names that a shell or a program
+interprets instead of reading literally — `-`, `--...`, `.`. Same
+lesson, three parsers involved: cat's stdin, cat's options, ls's
+visibility rule.
