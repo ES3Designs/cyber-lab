@@ -81,3 +81,41 @@ Safer to refuse to create them: naming conventions plus input
 validation on any user-supplied filename (upload, archive extraction,
 generated files). When forced to handle one, an explicit path
 (`./`, `~/`, absolute) is the reliable form.
+
+## Level 2
+
+Task: read a file whose name contains spaces, in the home directory.
+
+Command:
+
+    cat "spaces in this filename"
+
+What: a filename with literal spaces. The shell splits unquoted words on
+whitespace before `cat` ever sees them, so the name has to arrive as one
+argv entry — quoted or escaped, never bare.
+
+How found: `ls` shows one file with spaces in its name; a bare
+`cat spaces in this filename` reports four missing files. Password
+stored locally, redacted here.
+
+Why quoting works: the shell strips the quotes and the remaining text,
+spaces included, becomes a single argv entry. `cat` opens that exact
+name. The backslash form `spaces\ in\ this\ filename` is equivalent —
+each escaped space is not a split point.
+
+Why tab-completion hides the bug: Tab produces the escaped form,
+`spaces\ in\ this\ filename`. It works, so the level is solved without
+the typist ever deciding to quote anything. The shell was told by the
+backslashes, not by the person — and nothing in the interaction teaches
+that a decision was made.
+
+Where it bites: a script has no Tab key. `f="spaces in this filename"`
+followed by `cat $f` splits again — the same four-file failure. The fix
+is `cat "$f"`: quotes survive expansion. This is the classic unquoted
+variable bug, and level 2 is its smallest reproduction.
+
+Mitigation in a real system: quote every expansion that can hold
+whitespace — `"$f"`, and `"$@"` over `$@`. Same conclusion as level 1
+from the other side: spaces in filenames are legal but hazardous.
+Refusing to create them, naming convention plus input validation,
+removes the bug class instead of defending against each instance.
