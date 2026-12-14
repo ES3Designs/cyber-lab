@@ -182,3 +182,61 @@ Contrast with levels 1 and 2: three names that a shell or a program
 interprets instead of reading literally — `-`, `--...`, `.`. Same
 lesson, three parsers involved: cat's stdin, cat's options, ls's
 visibility rule.
+
+## Level 4 → 5
+
+Task: the password is in the one human-readable file in `inhere/`.
+
+Command:
+
+    file ./*
+    cat ./-file07
+
+What: file type identification by magic bytes rather than extension.
+`file` reads the leading bytes of each file and reports a description —
+`data`, `ASCII text`, `Non-ISO extended-ASCII text`, and so on.
+
+How found: `cd inhere && file ./*` prints ten lines, one per file.
+Nine report `data` or non-ASCII text; `./-file07: ASCII text` is the
+only human-readable one. `cat ./-file07` reads it. Password stored
+locally, redacted here.
+
+Why `./` on both commands: every name in the directory begins with `-`.
+The glob was written `./*`, so every expansion already carries the
+prefix, and `cat ./-file07` is anchored the same way — same hazard as
+level 2, same fix, without needing `--`.
+
+What `file` does not do: it does not trust the extension, and it does
+not read the whole file. It reads leading bytes — the "magic" — and
+matches them against a rule table. A PNG called `notes.txt` still
+reports as PNG data.
+
+Why the colon matters: `file` output is `<name>: <description>`. The
+colon is the separator, and the description is not a filename. Two
+misreads this session:
+
+    file ./-file07: ASCII text
+    file ./"ASCII text"
+
+The first hands `file` three "paths" (`./-file07:`, `ASCII`, `text`);
+the second tries to open a file literally named `ASCII text`. Correct
+command is `cat ./-file07`.
+
+Where it bites in a real system: `file` is how you triage an unknown
+upload or an extracted archive before opening anything. Extension-based
+checks are defeated by renaming; magic-byte checks are not. Pair it
+with `find`:
+
+    find . -type f -exec file {} +
+
+An audit that filters by extension has not checked the file types.
+
+Mitigation in a real system: gate uploads and archive extraction on
+magic-byte detection, not the filename suffix. Treat `data` as opaque —
+don't hand it to a parser; treat `ASCII text` as untrusted text, not as
+safe. The level's "human-readable" filter is the lab's simplification,
+not a security boundary.
+
+Contrast with levels 1-3: those were about names the shell or a program
+reinterprets. This level adds content interpreted independently of the
+name. Name hazards and content hazards are separate layers.
