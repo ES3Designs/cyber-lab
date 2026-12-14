@@ -240,3 +240,58 @@ not a security boundary.
 Contrast with levels 1-3: those were about names the shell or a program
 reinterprets. This level adds content interpreted independently of the
 name. Name hazards and content hazards are separate layers.
+
+## Level 5 → 6
+
+Task: find one file in a tree of 20 `maybehereNN` directories, matching:
+human-readable, 1033 bytes, not executable.
+
+Command:
+
+    find . -type f -size 1033c ! -executable -exec file {} \;
+    cat ./maybehere07/.file2
+
+What: `find` predicates filter the tree on metadata — size, type,
+permissions — and `-exec` runs a command on each match, here `file`
+for the human-readable check.
+
+How found: `find . -type f -size 1033c ! -executable -exec file {} \;`
+returns one line: `./maybehere07/.file2: ASCII text, with very long
+lines (1000)`. `cat` reads it. Password stored locally, redacted here.
+
+Why each predicate: `-type f` skips directories; `-size 1033c` — the
+`c` suffix means bytes, without it `find` counts 512-byte blocks;
+`! -executable` excludes any file with an execute bit; `-exec file {} \;`
+filters the rest by magic bytes, not extension — same mechanism as
+level 4.
+
+Why the file is a dotfile: the match is `.file2`, hidden from `ls` in
+`maybehere07`. `find` does not skip dotfiles the way a glob does —
+level 3's trap, working in your favor here.
+
+What the `(1000)` means: `file` is reporting a line-length property, not
+the byte size. Size filtering was already done by `-size`. Read the
+description as two facts: `ASCII text` (the type), `very long lines`
+(a property of its content).
+
+Where it bites in a real system: `find` with predicates is how you
+triage a tree without opening every file — hunt for world-writable
+scripts, SUID binaries, credential-looking sizes, recently modified
+files. Wrong suffix on `-size` (`k` for 1kb blocks vs `c` for bytes)
+is the classic silent miss; nothing errors, the filter just matches
+nothing.
+
+`-exec ... \;` vs `+`: `\;` runs the command once per file; `+` batches
+files per command. `file` accepts multiple paths, so
+`find ... -exec file {} +` is one process and faster. `\;` is the form
+that always works for any single-file command.
+
+Mitigation in a real system: don't rely on a single predicate to
+identify a file — chain metadata and content checks. On the defensive
+side, an audit that has to filter for "human-readable" was looking at
+data, not config; treat the classes separately.
+
+Contrast with levels 3-4: those were one directory and one file type.
+This level scales the same checks across a tree — `find` is the
+scaling tool. Name hazard (levels 1-2), visibility (level 3), content
+(level 4), and now search (level 5).
