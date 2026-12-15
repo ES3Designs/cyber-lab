@@ -532,3 +532,43 @@ HTTP Basic auth headers, JWTs (payload is base64url, not encrypted),
 embedded blobs in logs. A string that looks random but is all
 base64-alphabet characters is often a base64-encoded credential —
 `base64 -d` reveals it in one command.
+
+## Level 11 → 12
+
+Task: the password is in `data.txt`, encoded with ROT13.
+
+Command:
+
+    cat data.txt | tr 'A-Za-z' 'N-ZA-Mn-za-m'
+
+What: ROT13 — a Caesar shift of 13 on letters. `tr` translates each
+character in the first set to the character in the same position in
+the second set.
+
+How found: `ls -la` shows a `data.txt` at 49 bytes owned
+`bandit12:bandit11`. `cat data.txt` shows a short line of garbled
+text — letters shifted, digits and punctuation intact, which is the
+tell for a Caesar-family cipher. `tr 'A-Za-z' 'N-ZA-Mn-za-m'` shifts
+A→N, B→O, ..., Z→M (wrapping) and the same for lowercase; the line
+decodes to the password. Password stored locally, redacted here.
+
+Why the two sets: `'A-Za-z'` is the input alphabet; `'N-ZA-Mn-za-m'`
+is the same 52 characters rotated 13 positions. `tr` maps position
+to position — A (pos 1) → N, M (pos 13) → Z, N (pos 14) → A. The
+wrap is written out explicitly in the set; `tr` has no "rotate"
+operator.
+
+Why no `-d`: ROT13 is its own inverse — shifting 13 twice lands back
+on the original (13 + 13 = 26). One command both encodes and decodes.
+That's a property of the shift, not a flag.
+
+Why it's not encryption: ROT13 is a puzzle encoding. The key is fixed
+and public, the alphabet is 26 letters, and any frequency analysis
+breaks it instantly. Same family as level 10's base64 — obscurity,
+not secrecy. Real ciphers need a key.
+
+Where it bites in a real system: Caesar shifts show up in obfuscated
+malware configs, CTF challenges, and "hiding" strings in scripts —
+never as real protection. If you see a blob where only letters are
+shifted and digits/punctuation are untouched, try a shift; ROT13 is
+the first one to check.
