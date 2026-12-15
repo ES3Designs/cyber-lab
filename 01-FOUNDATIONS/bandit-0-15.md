@@ -499,3 +499,36 @@ Where it bites in a real system: same shape for strings inside
 binaries — leaked credentials in compiled artifacts, hardcoded API
 keys in ELF files, secrets in firmware images. `strings` is
 first-pass triage before real reversing.
+
+## Level 10 → 11
+
+Task: the password is in `data.txt` — base64-encoded text.
+
+Command:
+
+    base64 -d data.txt
+
+What: base64 decoding. The file is ASCII text that decodes to the
+password line, possibly with a prefix like "The password is ...".
+
+How found: `ls -la` shows a `data.txt` at 69 bytes owned
+`bandit11:bandit10` — small, and textual, unlike level 9's 19KB
+binary. `base64 -d data.txt` writes the original bytes to stdout;
+the password is on the decoded line. Password stored locally,
+redacted here.
+
+Why base64 is not encryption: it is a transport encoding — binary
+represented as 64 printable characters so it survives text-only
+channels (email, JSON, config files). Anyone can decode it; no key,
+no secret. Seeing a `==` or `=` padding at the end of a blob is the
+tell it's base64.
+
+Why `-d`: `base64` defaults to encode. `-d` flips it to decode. The
+opposite of what you'd expect if you think of the tool as an encoder
+first — the flag is named for the direction you're asking for.
+
+Where it bites in a real system: base64-wrapped secrets in configs,
+HTTP Basic auth headers, JWTs (payload is base64url, not encrypted),
+embedded blobs in logs. A string that looks random but is all
+base64-alphabet characters is often a base64-encoded credential —
+`base64 -d` reveals it in one command.
