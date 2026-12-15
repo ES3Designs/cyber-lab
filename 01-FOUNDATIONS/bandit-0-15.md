@@ -404,3 +404,53 @@ no content read. This is `grep` — content, one known file. `find`
 narrows the set of files; `grep` narrows the lines inside them. They
 compose: `find . -type f -exec grep -l term {} +` searches content
 across an unknown set of files.
+
+## Level 8 → 9
+
+Task: the password is the one line in `data.txt` that appears exactly
+once; every other line appears many times.
+
+Command:
+
+    sort data.txt | uniq -u
+
+What: frequency filtering. `sort` orders the lines so identical ones
+become adjacent; `uniq -u` prints only lines that occur once.
+
+How found: `ls -la` shows `data.txt` at 33,033 bytes, owned
+`bandit9:bandit8`. `sort data.txt | uniq -u` prints a single line; the
+password is on it. Password stored locally, redacted here.
+
+Why `sort` first: `uniq` compares each line only with the line
+immediately before it. Unsorted input has duplicates scattered apart,
+so `uniq -u data.txt` alone would print nearly every line — including
+the real answer buried in noise. `sort` puts equal lines next to each
+other, and then `uniq` can count runs.
+
+Why `-u`: default `uniq` prints one copy of each run (dedupe).
+`-u` prints only runs of length one — the outliers. `-d` is the
+opposite, runs that repeat.
+
+The pipe: `sort` writes to stdout, `uniq` reads stdin. Nothing is
+written to disk — one pass, no temp files.
+
+Seeing the counts: `sort data.txt | uniq -c | sort -n | head -3` shows
+the rarest lines with their counts — 1 for the answer, thousands for
+the decoys. Not needed for the level; the way to confirm an outlier is
+an outlier and not the first line you happened to print.
+
+Where it bites in a real system: the same three-command shape handles
+log triage — sort and count to find rare events, find repeated lines to
+spot duplicates or replay attacks. `uniq` without `sort` is the classic
+mistake: it looks like it worked (some output) and silently ignores all
+non-adjacent duplicates.
+
+Dupe vs unique: for access logs, `sort | uniq -c | sort -n | tail` shows
+the loudest repeated values (top talkers). `| head` shows the outliers —
+values seen once. Which end of the distribution matters depends on the
+question.
+
+Contrast with level 7: `grep` selects by content pattern — one known
+term. This selects by frequency — no term known, the answer is the
+statistical outlier. Different filtering axes over the same kind of
+text file.
