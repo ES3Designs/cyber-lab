@@ -572,3 +572,65 @@ malware configs, CTF challenges, and "hiding" strings in scripts —
 never as real protection. If you see a blob where only letters are
 shifted and digits/punctuation are untouched, try a shift; ROT13 is
 the first one to check.
+
+## Level 12 → 13
+
+Task: `data.txt` is a hexdump of a file that has been compressed,
+archived, compressed, archived... repeatedly. Reverse the chain until
+plaintext.
+
+Commands (in order):
+
+    mktemp -d
+    cd /tmp/tmp.fWt17AW53q
+    cp ~/data.txt .
+    xxd -r data.txt > data.bin
+    file data.bin          # gzip
+    zcat data.bin > data2
+    file data2             # bzip2
+    bzcat data2 > data3
+    file data3             # gzip
+    zcat data3 > data4
+    file data4             # tar
+    tar xf data4           # -> data5.bin
+    file data5.bin         # tar
+    tar xf data5.bin       # -> data6.bin
+    file data6.bin         # bzip2
+    bzcat data6.bin > data7
+    file data7             # tar
+    tar xf data7           # -> data8.bin
+    file data8.bin         # gzip
+    zcat data8.bin         # "The password is ..."
+
+What: reversing a repeated encoding chain — hexdump reversal
+(`xxd -r`), decompression (`zcat` / `bzcat`), archive extraction
+(`tar xf`), each stage's format named by `file`.
+
+How found: `ls -la` shows `data.txt` at 2,646 bytes, readable text
+that looks like a hexdump. Home is read-only, so `mktemp -d` gives a
+writable scratch dir. Each stage: `file` names the format, the
+matching decompressor writes the next, repeat. Ten stages. Password
+stored locally, redacted here.
+
+Why `file` at every step: the chain is not labeled. Each stage's
+format is only knowable from the bytes — `file` reads magic bytes
+(gzip's `1f 8b`, bzip2's `BZh`, tar's `ustar` at offset 257). Guess
+fails; inspect, then decompress.
+
+Why `xxd -r`: `xxd` produces a hexdump by default; `-r` reverses
+it — hexdump text back to raw bytes.
+
+Why `zcat` / `bzcat`: decompress to stdout. `zcat` for gzip, `bzcat`
+for bzip2. `gunzip` / `bunzip2` write a file with a derived name;
+stdout plus `>` lets us name the next stage ourselves.
+
+Why `tar xf`: extract from archive file — `x` extract, `f` archive
+file follows. Members keep their stored names (`data5.bin`,
+`data6.bin`, `data8.bin`), not names we choose.
+
+Where it bites in a real system: nested encodings are a common
+exfiltration and malware-delivery pattern — base64 + gzip in a config
+blob, gzip'd ELF inside a tar, double-encoded payloads. `file` before
+you decompress, and `xxd -r` for hex, are the first-pass triage a
+malware analyst runs. Layers are not security — they are obfuscation,
+fully reversible with stdlib tools and no key.
