@@ -1,16 +1,18 @@
 # Cyber-Lab — Codebase Map
 
-Date: 2026-12-11; updated 2026-12-14. Companion to TURNOVER_2026-12-14.md.
+Date: 2026-12-11; updated 2026-12-15. Companion to TURNOVER_2026-12-15.md.
 Supersedes the "no code exists" note in TURNOVER_2026-12-10.md.
 
 ## Layout
 
     00-ROADMAP.md
-    01-FOUNDATIONS/bandit-0-15.md     levels 0-8 written up
+    01-FOUNDATIONS/bandit-0-15.md     levels 0-12 written up
     seclog/                            the repo's only code
     docs/RELATIONSHIP_GUIDE.md         rhythm (read first)
     docs/TURNOVER_2026-12-10.md        superseded, kept as history
     docs/TURNOVER_2026-12-11.md
+    docs/TURNOVER_2026-12-14.md
+    docs/TURNOVER_2026-12-15.md
     docs/CODEBASE_MAP_2026-12-11.md    this file
 
 ## seclog/
@@ -47,4 +49,4 @@ Supersedes the "no code exists" note in TURNOVER_2026-12-10.md.
 
 ## Reading order for a fresh thread
 
-    RELATIONSHIP_GUIDE.md → TURNOVER_2026-12-11.md → this file
+    RELATIONSHIP_GUIDE.md → TURNOVER_2026-12-15.md → this file
