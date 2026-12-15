@@ -454,3 +454,48 @@ Contrast with level 7: `grep` selects by content pattern — one known
 term. This selects by frequency — no term known, the answer is the
 statistical outlier. Different filtering axes over the same kind of
 text file.
+
+## Level 9 → 10
+
+Task: the password is in `data.txt` — a binary file. It is the one
+human-readable line, padded with `=` characters.
+
+Command:
+
+    strings data.txt | grep '=='
+
+What: pulling printable text out of a binary file. `strings` prints
+runs of printable characters (4+ by default) and drops everything
+non-printable; `grep '=='` keeps only the padded line.
+
+How found: `ls -la` shows a `data.txt` at 19,382 bytes owned
+`bandit10:bandit9` (a different file from level 8's `data.txt`).
+`strings data.txt` dumps every printable run. `grep '=='` narrows to
+five lines: `========== the`, `==T]`, `========== password`,
+`========== is`, `========== <password>`. Four carry the `==========`
+padding and spell the sentence out as fragments, split by
+non-printable bytes; `==T]` is a false positive. The long `==========`
+run identifies the answer line. Password stored locally, redacted
+here.
+
+Why `strings`: `data.txt` is binary — `cat` would write raw bytes to
+the terminal and bury the readable line in control characters.
+`strings` filters for printable sequences, so only text survives. On
+a real binary (compiled executable, memory dump) this is the way to
+pull strings out without a disassembler — flags, URLs, error messages.
+
+Why the pipe: `strings data.txt | grep '=='` sends `strings` stdout
+into `grep` stdin; `grep` then filters by pattern. Without the pipe,
+`strings data.txt grep '=='` passes `grep` and `==` to `strings` as
+filenames — `strings: 'grep': No such file`. The pipe is what makes
+`grep` a command instead of an argument.
+
+Why `grep '=='`: the target line is padded with `=` to a fixed width —
+a common way to make a hidden string visually distinctive in a dump.
+The match also catches a short false positive (`==T]`); the long
+padding run is the tell.
+
+Where it bites in a real system: same shape for strings inside
+binaries — leaked credentials in compiled artifacts, hardcoded API
+keys in ELF files, secrets in firmware images. `strings` is
+first-pass triage before real reversing.
