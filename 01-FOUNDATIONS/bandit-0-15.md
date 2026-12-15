@@ -295,3 +295,64 @@ Contrast with levels 3-4: those were one directory and one file type.
 This level scales the same checks across a tree — `find` is the
 scaling tool. Name hazard (levels 1-2), visibility (level 3), content
 (level 4), and now search (level 5).
+
+## Level 6 → 7
+
+Task: the password is somewhere on the server, in a file owned by user
+`bandit7`, group `bandit6`, exactly 33 bytes.
+
+Command:
+
+    find / -type f -user bandit7 -group bandit6 -size 33c 2>/dev/null
+    cat /var/lib/dpkg/info/bandit7.password
+
+What: ownership as `find` predicates across the whole filesystem, with
+`2>/dev/null` to silence the permission-denied noise from unreadable
+directories.
+
+How found: the first `find -size 33c` (no path) printed nothing — it
+searched `.` only, and home has no 33-byte file. The full command
+without redirect prints ~100 permission-denied lines and then one
+match: `/var/lib/dpkg/info/bandit7.password`. With `2>/dev/null`, only
+the match prints. Password stored locally, redacted here.
+
+Why the path matters: `find` with no starting path defaults to `.` — a
+silent miss, no error. The task says "somewhere on the server," which
+means `/`.
+
+Why the three predicates: `-user bandit7` and `-group bandit6` match
+ownership metadata; `-size 33c` means 33 bytes (the `c` suffix, same
+as level 5 — without it `find` counts 512-byte blocks). `-type f`
+excludes directories and sockets that could share a size.
+
+Why `2>/dev/null`: `find /` as bandit6 hits every directory it cannot
+read — `/root`, `/proc/1/fd`, `/run/user/*` — and prints one
+`Permission denied` line per hit. That's **stderr**, not a failure;
+stdout still carries the match. The redirect separates the two streams.
+Read without it (as this session did first), the match is buried in
+noise but still printed — which is the evidence that the filter
+worked.
+
+The detour worth recording: `cat /home/bandit7` gives "Is a directory"
+— bandit7's home is not the answer. The matching file lives in
+`/var/lib/dpkg/info/`, where dpkg keeps per-package metadata on a real
+system. A homedir assumption is wrong here; the ownership predicates
+find it wherever it is.
+
+Where it bites in a real system: `find /` is the standard triage sweep
+for SUID binaries (`-perm -4000`), world-writable files (`-perm -0002`),
+files owned by a decommissioned user (`-user olduser`), and recently
+modified files (`-mtime -1`). Each is the same shape: a start path, a
+type, one or two metadata predicates. The redirect trick is
+mandatory in real runs — noise hides findings.
+
+Mitigation in a real system: set `2>/dev/null` on any `find /`, or
+better, `-prune` the pseudo-filesystems you don't want walked
+(`-path /proc -prune -o ... -print`). The permission-denied list is
+itself diagnostic — it names the directories your audit user cannot
+read.
+
+Contrast with level 5: same `-size c` filter, but the search scope
+moved from one directory to the whole filesystem, and the predicates
+became ownership rather than permissions. Level 5 taught the tool;
+level 6 teaches the scope.
