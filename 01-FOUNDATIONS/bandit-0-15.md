@@ -356,3 +356,51 @@ Contrast with level 5: same `-size c` filter, but the search scope
 moved from one directory to the whole filesystem, and the predicates
 became ownership rather than permissions. Level 5 taught the tool;
 level 6 teaches the scope.
+
+## Level 7 → 8
+
+Task: the password is on the line containing the word `millionth` in
+`data.txt`.
+
+Command:
+
+    grep millionth data.txt
+
+What: content search in a single file. `grep` streams the file line by
+line and prints every line matching the pattern — the whole line, not
+just the match.
+
+How found: `ls -la` shows `data.txt` at 4,184,396 bytes, owned
+`bandit8:bandit7`. `grep millionth data.txt` returns one line; the
+password is on it. No `cat` needed — grep prints the line. Password
+stored locally, redacted here.
+
+Why not `cat`: 4MB is roughly a hundred thousand lines. `cat` dumps all
+of it to the terminal and the one answer scrolls out of reach. `wc -l`
+sizes the file first — no content printed — then the search tool reads
+it and prints only the hits.
+
+What grep prints: the entire matching line. `-o` would print only the
+matched text (`millionth`); `-n` prefixes the line number; `-l` prints
+the filename only. Default is whole line, which is what this level
+needs — the password is elsewhere on that line.
+
+Stopping early: `-m 1` exits after the first match. On a file this
+size it's microseconds either way; worth knowing for large logs where
+the match is near the top.
+
+Where it bites in a real system: `grep` is the first pass over logs —
+an IP, a session id, a username. Pair with `-r` to recurse a tree, `-i`
+to ignore case, `-F` when the pattern has regex metacharacters (dots in
+an IP, brackets in a timestamp). `grep -r --include='*.log' 'term' .`
+is the common audit shape.
+
+Ownership note: the file is `bandit8`-owned, `bandit7`-group, mode
+`-rw-r-----` — the level 1 pattern. Each level's password file is
+readable by the current user via group membership, never world-readable.
+
+Contrast with level 6: that was `find` — metadata, whole filesystem,
+no content read. This is `grep` — content, one known file. `find`
+narrows the set of files; `grep` narrows the lines inside them. They
+compose: `find . -type f -exec grep -l term {} +` searches content
+across an unknown set of files.
