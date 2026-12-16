@@ -634,3 +634,63 @@ blob, gzip'd ELF inside a tar, double-encoded payloads. `file` before
 you decompress, and `xxd -r` for hex, are the first-pass triage a
 malware analyst runs. Layers are not security — they are obfuscation,
 fully reversible with stdlib tools and no key.
+
+## Level 13 → 14
+
+### Concept
+
+SSH private-key authentication. bandit13's home holds `sshkey.private`,
+a private key belonging to bandit14. Possession of the key is the
+credential: `ssh -i sshkey.private bandit14@host` authenticates as
+bandit14 with no password, and the password sits at
+`/etc/bandit_pass/bandit14` as at every level.
+
+Two constraints shape this level:
+
+- The key is group-readable: `-rw-r----- bandit14 bandit13`. That is
+  the intended path — bandit13 can read bandit14's key.
+- OverTheWire blocks SSH to `localhost` from a wargame box (HINT,
+  point 3). The key has to leave the box and be used from the local
+  machine. `ssh -i sshkey.private bandit14@localhost` fails.
+
+### How it was observed
+
+On bandit13:
+
+    ls -la
+    # sshkey.private  -rw-r----- bandit14 bandit13  2602 bytes
+    cat HINT
+    # "prevents logging in from one level to another via localhost"
+
+`umask sshkey.private` was tried first and failed: umask is the shell
+builtin that sets the creation mask for new files (octal, e.g. `umask
+077`); it cannot change an existing file. chmod is the tool.
+
+The first scp attempt failed: a stray Esc landed in the password
+prompt (`^[`) and the server refused the password. Esc is not data —
+retype the password clean.
+
+The chain from the local machine:
+
+    exit
+    cd ~
+    scp -P 2220 bandit13@bandit.labs.overthewire.org:~/sshkey.private .
+    chmod 600 sshkey.private
+    ssh -i sshkey.private bandit14@bandit.labs.overthewire.org -p 2220
+    cat /etc/bandit_pass/bandit14
+
+`exit` leaves bandit13; `cd ~` keeps the key out of the repo. scp =
+secure copy over SSH; `-P 2220` is the remote port (uppercase for scp,
+ssh uses lowercase `-p`); the trailing `.` is the local target. chmod
+600 = owner read/write only; the ssh client refuses a private key other
+users can read. `-i` selects the identity file; `-p 2220` is the port.
+Password stored in `.bandit-passes.local`, not pasted anywhere.
+
+### Fix / mitigation
+
+A private key readable by another account is a credential leak: whoever
+reads the key becomes the key's owner. Fix: key files owned by the user
+and mode 0600 (`-rw-------`), never group- or world-readable, and not
+left on hosts where other users have shell access. The loopback block
+is an operator-side control, not a security fix — it stops one box
+being used as a pivot; the documented path is off-box use.
