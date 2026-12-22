@@ -1,6 +1,6 @@
 # Cyber-Lab — Codebase Map
 
-Date: 2026-12-11; updated 2026-12-15. Companion to TURNOVER_2026-12-15.md.
+Date: 2026-12-11; updated 2026-12-22. Companion to TURNOVER_2026-12-15.md.
 Supersedes the "no code exists" note in TURNOVER_2026-12-10.md.
 
 ## Layout
