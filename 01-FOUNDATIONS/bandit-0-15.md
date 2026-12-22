@@ -694,3 +694,61 @@ and mode 0600 (`-rw-------`), never group- or world-readable, and not
 left on hosts where other users have shell access. The loopback block
 is an operator-side control, not a security fix — it stops one box
 being used as a pivot; the documented path is off-box use.
+
+## Level 14 → 15
+
+### Concept
+
+Talking to a network service. The password for bandit15 is not in a
+file — it is what a TCP service listening on `localhost:30000` returns
+when you submit the current level's password. The tool is `nc`
+(netcat): a raw TCP client that opens a connection and shuttles stdin
+and stdout over it.
+
+This is the first level whose data lives behind a service rather than
+at a filesystem path. "Where is the password" gains a second answer:
+behind a socket, reachable with a client.
+
+### How it was observed
+
+On bandit14, confirm a client exists:
+
+    which nc telnet
+    # /usr/bin/nc  /usr/bin/telnet
+
+Connect:
+
+    nc localhost 30000
+
+`nc` opens a TCP connection to port 30000 on the same box and waits.
+There is no banner and no prompt — the screen just sits there. That is
+not a hang: `nc` is reading stdin. The first attempt was killed with
+Ctrl-C before typing anything — the wrong read of the silence.
+
+Retype:
+
+    nc localhost 30000
+    # <type bandit14 password, Enter>
+    # <service returns the bandit15 password>
+
+The password goes in as plaintext, one line; the service replies with
+the next level's password and closes. Stored in
+`.bandit-passes.local` — 15 entries; `grep -c ''` reads 15. Not pasted
+here or into chat.
+
+What each piece does: `localhost` is the target host — this same box,
+so the service is not exposed off-host; `30000` is the port; `nc` is
+the raw TCP client, no framing beyond what you type. `which` prints
+the path of each command if it is on PATH — the check that the client
+is installed before reaching for it.
+
+### Fix / mitigation
+
+A service that accepts a password and returns a credential is a
+credential oracle: anything that can connect and guess becomes a
+reader. Binding to `localhost` is a boundary, not authentication — on
+a shared host any local user can reach it, and the port is the only
+secret. In a real system: do not expose services whose whole job is to
+hand out secrets; if one must exist, put real authentication in front
+of it and encrypt the transport. A plaintext password over loopback is
+still a plaintext password on the wire and in process memory.
