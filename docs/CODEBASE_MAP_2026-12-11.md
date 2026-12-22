@@ -6,7 +6,7 @@ Supersedes the "no code exists" note in TURNOVER_2026-12-10.md.
 ## Layout
 
     00-ROADMAP.md
-    01-FOUNDATIONS/bandit-0-15.md     levels 0-12 written up
+    01-FOUNDATIONS/bandit-0-15.md     levels 0-13 written up
     seclog/                            the repo's only code
     docs/RELATIONSHIP_GUIDE.md         rhythm (read first)
     docs/TURNOVER_2026-12-10.md        superseded, kept as history
